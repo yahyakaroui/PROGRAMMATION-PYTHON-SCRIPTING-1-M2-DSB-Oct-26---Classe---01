@@ -1,0 +1,73 @@
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+Etat = Literal["collecte_en_cours", "enrichissement_en_cours", "termine", "meteo_indisponible", "erreur"]
+
+
+class CreationSnapshot(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    rayon_km: float = Field(default=10, gt=0, le=500)
+
+
+class Snapshot(BaseModel):
+    id: str
+    state: Etat
+    collected_at: str
+    enriched_at: str = ""
+    weather_hours: list[str]
+    rayon_km: float
+    velib_count: int
+    located_count: int
+    matched_count: int
+    unmatched_count: int
+    weather_count: int
+    weather_located_count: int
+    message: str
+    weather_error_code: str | None = None
+    weather_http_status: int | None = None
+    weather_gateway_code: str | None = None
+    csv_url: str
+    map_url: str
+
+
+class Travail(BaseModel):
+    id: str
+    state: Etat
+    snapshot_id: str | None = None
+    message: str
+
+
+class Mesures(BaseModel):
+    temperature_c: float | None = None
+    humidite_pct: float | None = None
+    vent_kmh: float | None = None
+    precipitations_mm: float | None = None
+
+
+class PosteMeteo(Mesures):
+    id: str
+    lat: float
+    lon: float
+    observed_at: str
+
+
+class Borne(Mesures):
+    stationcode: str
+    name: str
+    velib_lat: float
+    velib_lon: float
+    numbikesavailable: int | None
+    collected_at: str
+    meteo_statut: str
+    meteo_station_id: str | None
+    meteo_station_nom: str | None
+    distance_km: float | None
+    validity_time: str | None
+
+
+class Couches(BaseModel):
+    snapshot_id: str
+    velib: list[Borne]
+    meteo: list[PosteMeteo]
