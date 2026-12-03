@@ -1,0 +1,4 @@
+requests==2.34.2
+polars==2.0.0
+rich==15.0.0
+chardet==7.6.0
