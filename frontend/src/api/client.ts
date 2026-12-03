@@ -15,9 +15,40 @@ export interface Snapshot {
   message: string;
   weather_error_code: string | null;
   weather_http_status: number | null;
+  weather_gateway_code: string | null;
+  weather_scope?: 'national' | 'postes_locaux' | null;
   map_url: string;
 }
 export interface Job { id: string; state: State; snapshot_id: string | null; message: string }
+export interface CapacityPoint {
+  stationcode: string;
+  name: string;
+  capacity: number;
+  numbikesavailable: number;
+}
+export interface TemperaturePoint extends CapacityPoint {
+  temperature_c: number;
+  fill_rate_pct: number;
+  meteo_station_id: string;
+  meteo_station_nom: string;
+}
+export interface SnapshotStats {
+  snapshot_id: string;
+  collected_at: string;
+  enriched_at: string;
+  station_count: number;
+  known_availability_count: number;
+  unknown_availability_count: number;
+  available_bikes: number | null;
+  empty_count: number;
+  empty_share_pct: number | null;
+  weather_matched_count: number;
+  rain_groups: { label: string; station_count: number; empty_count: number; empty_share_pct: number | null }[];
+  temperature_bins: { label: string; station_count: number; mean_bikes: number | null }[];
+  capacity_points: CapacityPoint[];
+  temperature_points: TemperaturePoint[];
+  temperature_weather_station_count: number;
+}
 
 // Valeur publique : adresse du PC uniquement, jamais la clé Météo-France.
 export const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? '').replace(/\/+$/, '');
@@ -46,6 +77,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 export const health = () => request<{ status: string }>('/health');
 export const latest = () => request<Snapshot>('/snapshots/latest');
 export const getSnapshot = (id: string) => request<Snapshot>(`/snapshots/${encodeURIComponent(id)}`);
+export const getStats = (id: string) => request<SnapshotStats>(`/snapshots/${encodeURIComponent(id)}/stats`);
 export const getJob = (id: string) => request<Job>(`/jobs/${encodeURIComponent(id)}`);
 export function startSnapshot(key: string, snapshot?: Snapshot) {
   const path = snapshot ? `/snapshots/${encodeURIComponent(snapshot.id)}/enrich` : '/snapshots';

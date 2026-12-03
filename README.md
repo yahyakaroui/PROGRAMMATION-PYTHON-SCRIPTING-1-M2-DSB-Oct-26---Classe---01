@@ -1,5 +1,100 @@
 # L’Alerte Vélib’ — backend Python et application Expo Go
 
+## Carte et tableau de bord
+
+En cas de refus **403 / 900908** du paquet national, le backend tente désormais
+les observations horaires **DPObs/v2** des trois postes déjà configurés :
+Montsouris, Le Bourget et Orly. Il utilise la même clé côté Python, uniquement si
+cette API est autorisée. Les données doivent correspondre exactement à l'heure
+du relevé. La portée `weather_scope=postes_locaux` et un message explicite
+signalent cette couverture limitée ; les bornes hors du rayon gardent une météo
+inconnue. Les CSV réels sont conservés dans `data/meteo/national/` avec le préfixe
+`dpobs_postes_`, et les réponses individuelles dans le sous-dossier `postes/`.
+Un paquet national réel déjà en cache reste prioritaire. Le refus national reste
+visible dans les détails. Si les deux API échouent, l'indisponibilité est
+conservée : aucune observation n'est simulée et aucune autre heure n'est utilisée.
+
+La section **Graphiques**, sous les KPI, propose deux nuages interactifs :
+
+- **Capacité et vélos disponibles** : une station par point lorsque `capacity`
+  et `numbikesavailable` sont connus. Les stations vides sont rouges. Le champ
+  `capacity` est déjà conservé depuis la source Paris Data dans les snapshots
+  et CSV enrichis ; aucune capacité n'est inventée ou déduite des places libres.
+- **Température et disponibilité** : température réelle du poste associé en X,
+  `numbikesavailable / capacity × 100` en Y, uniquement avec capacité positive,
+  disponibilité connue, statut météo `ok`, température finie et identifiant du
+  poste renseigné. La météo de démonstration est exclue. Les taux supérieurs à
+  100 % éventuellement présents dans la source restent visibles, sans écrêtage.
+
+Les points sont semi-transparents. Le toucher affiche les valeurs et le nom de
+la station ; le second graphique ajoute la température et le poste utilisé.
+« Explorer les stations » permet aussi de consulter les valeurs, et « Station
+suivante » donne accès aux stations superposées. Le graphique météo indique les
+effectifs de stations représentées et de postes distincts. Sans observation
+admissible, il affiche « Graphique météo indisponible ». Le graphique de capacité
+reste utilisable sans météo. Les sélections sont réinitialisées à chaque nouvelle
+version du snapshot. La comparaison ne démontre aucun effet causal.
+
+Les tableaux `capacity_points` et `temperature_points` ainsi que le nombre de
+postes distincts sont fournis par la route `/stats` existante, à partir du CSV
+complet. L'affichage utilise `react-native-svg` installé par `expo install` pour
+la version Expo Go du projet. Après cette mise à jour, arrêter **son** backend
+avec Ctrl+C puis le relancer ; ne pas lancer deux instances sur le port 8000.
+
+La carte reste l’accueil. Les deux onglets du bas et les glissements horizontaux
+sur l’en-tête, les commandes ou le tableau de bord permettent de changer de page.
+Le glissement dans Leaflet déplace uniquement la carte. La carte reste montée et
+la navigation ne lance aucune collecte. Expo Router utilise les dépendances
+compatibles SDK 58 installées par `expo install` (réinstaller avec `npm.cmd ci`).
+
+`GET /snapshots/{id}/stats` calcule les indicateurs sur **toutes** les lignes du
+CSV enrichi, y compris les stations sans coordonnées. Les calculs sont centralisés
+dans `statistiques.py`. Une disponibilité absente ou invalide est inconnue ; la
+part de stations vides utilise seulement les disponibilités connues. Si aucune
+disponibilité n’est connue, le total de vélos et la part sont `null`.
+
+Les comparaisons utilisent une disponibilité connue et une mesure associée avec
+`meteo_statut=ok`. Pluie mesurée : précipitations finies > 0 mm ; pas de pluie
+mesurée : exactement 0 mm ; valeurs absentes, négatives ou invalides exclues.
+Températures : < 5, [5,10[, [10,15[, [15,20[, ≥ 20 °C. Un groupe vide renvoie
+`null`, affiché « Données insuffisantes ». Ces comparaisons descriptives ne
+démontrent pas de causalité. Aucun « Passage à zéro » n’est calculé ici.
+
+Un état partagé charge le snapshot et ses statistiques pour les deux pages.
+Une collecte et un réessai météo rechargent les statistiques et la carte ; changer
+de page n’appelle pas l’API de collecte. Un HTTP 403 conserve les KPI Vélib’ et
+affiche « Météo indisponible » ; le code et l’explication sont dans « Détails ».
+En cas d’erreur réseau, le dernier résultat visible est conservé.
+
+Après mise à jour, redémarrer FastAPI pour exposer `/stats`, puis Expo avec
+`node ./node_modules/expo/bin/cli start --lan --clear` depuis `frontend/`.
+
+### Vérification du tableau de bord
+
+Les tests Python incluent les calculs, les valeurs inconnues, les mesures
+invalides, les groupes vides et le réessai du même relevé. Le test visuel utilise
+un serveur **fictif et temporaire** séparé, sans écrire dans les données réelles :
+
+```powershell
+# Terminal 1, racine du projet (redémarrer ce serveur entre deux tests)
+& '.\.venv\Scripts\python.exe' scripts/dashboard_fixture.py
+# Terminal 2, dossier frontend
+node ./node_modules/expo/bin/cli start --localhost --port 8082
+# Terminal 3, dossier frontend
+$env:TEST_APP_API_URL = 'http://192.168.1.22:8000' # même valeur que .env.local
+node ./scripts/check-dashboard.cjs
+```
+
+Chrome installé est requis. Le test intercepte les appels vers cette adresse et
+les envoie uniquement au backend temporaire `127.0.0.1:8001`. Il vérifie l’accueil,
+les onglets, les swipes dans les deux sens, le déplacement de Leaflet, le scroll
+vertical, le 403 puis le réessai réussi, les groupes vides, la mise à jour des deux
+pages après collecte et la conservation des KPI lors d’une coupure réseau.
+Les captures de test sont dans `outputs/validation_dashboard/` et portent le
+suffixe `TEST`. Le rendu 360 × 740 est testé dans Chrome avec émulation mobile ;
+les gestes natifs, les zones sûres et le bouton Retour restent à confirmer dans
+Expo Go sur téléphone physique.
+
 Deux programmes locaux : FastAPI sur le PC et Expo Go sur le téléphone. Les CSV, la clé Météo-France et les logs restent côté Python. Les commandes historiques sont conservées. Aucune opération Git/GitHub n’est nécessaire.
 
 ## Démarrage Windows / PowerShell

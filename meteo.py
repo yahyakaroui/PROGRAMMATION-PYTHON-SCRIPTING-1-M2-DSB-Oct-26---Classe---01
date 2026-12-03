@@ -94,12 +94,12 @@ def nombre(valeur):
         return None
 
 
-def telecharger(heures: list[str], dossier: Path, postes=None) -> list[Path]:
+def telecharger(heures: list[str], dossier: Path, postes=None, cle: str | None = None) -> list[Path]:
     instants = sorted({heure(v) for v in heures})
     aide = "Utilisez un CSV déjà téléchargé : main.py carte SNAPSHOT --meteo data/meteo ; ou prenez un nouveau snapshot : main.py snapshot."
     if any(utc(v) < datetime.now(timezone.utc) - timedelta(hours=24) for v in instants):
         raise MeteoInvalide("Relevé trop ancien : l'API Observations conserve 24 heures. " + aide)
-    cle = os.environ.get("METEOFRANCE_API_KEY")
+    cle = cle or os.environ.get("METEOFRANCE_API_KEY")
     if not cle:
         raise MeteoInvalide("Variable METEOFRANCE_API_KEY absente. Les CSV Postman s'utilisent sans clé avec carte --meteo data/meteo.")
     identifiants = list(dict.fromkeys(postes or POSTES))

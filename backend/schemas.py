@@ -28,6 +28,7 @@ class Snapshot(BaseModel):
     weather_error_code: str | None = None
     weather_http_status: int | None = None
     weather_gateway_code: str | None = None
+    weather_scope: Literal['national', 'postes_locaux'] | None = None
     csv_url: str
     map_url: str
 
@@ -71,3 +72,48 @@ class Couches(BaseModel):
     snapshot_id: str
     velib: list[Borne]
     meteo: list[PosteMeteo]
+
+
+class GroupePluie(BaseModel):
+    label: str
+    station_count: int
+    empty_count: int
+    empty_share_pct: float | None
+
+
+class TrancheTemperature(BaseModel):
+    label: str
+    station_count: int
+    mean_bikes: float | None
+
+
+class PointCapacite(BaseModel):
+    stationcode: str
+    name: str
+    capacity: int
+    numbikesavailable: int
+
+
+class PointTemperature(PointCapacite):
+    temperature_c: float
+    fill_rate_pct: float
+    meteo_station_id: str
+    meteo_station_nom: str
+
+
+class Statistiques(BaseModel):
+    snapshot_id: str
+    collected_at: str
+    enriched_at: str
+    station_count: int
+    known_availability_count: int
+    unknown_availability_count: int
+    available_bikes: int | None
+    empty_count: int
+    empty_share_pct: float | None
+    weather_matched_count: int
+    rain_groups: list[GroupePluie]
+    temperature_bins: list[TrancheTemperature]
+    capacity_points: list[PointCapacite]
+    temperature_points: list[PointTemperature]
+    temperature_weather_station_count: int

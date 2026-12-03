@@ -1,4 +1,4 @@
-"""Paquet national DPObs v2, cache local réel et contrôle de validity_time.
+"""Paquet DPPaquetObs, repli local DPObs réel et contrôle de validity_time.
 
 Swagger : API 225b5f88-0df0-4b20-9261-74ded7beac54, /paquet/stations/horaire.
 Le dossier national est réservé aux CSV RÉELS, jamais aux fixtures de démonstration.
@@ -11,7 +11,7 @@ from uuid import uuid4
 import polars as pl
 import requests
 
-from meteo import MeteoInvalide, _lire_texte, heure, lire_meteo, nombre, utc
+from meteo import POSTES, MeteoInvalide, _lire_texte, heure, lire_meteo, nombre, telecharger, utc
 
 URL_NATIONAL = "https://public-api.meteofrance.fr/public/DPPaquetObs/v2/paquet/stations/horaire"
 
@@ -70,6 +70,38 @@ def observations_heure(frame: pl.DataFrame, cible: str) -> pl.DataFrame:
     return frame.filter(pl.col("validity_time") == heure(cible))
 
 
+def obtenir_postes(cible: str, dossier: Path):
+    """Repli réel DPObs autorisé, limité aux trois postes historiques du projet."""
+    cible = heure(cible)
+    for chemin in sorted(dossier.glob('dpobs_postes_*.csv'), key=lambda p: p.stat().st_mtime, reverse=True):
+        try:
+            frame = observations_heure(lire_meteo([chemin]), cible)
+            if not frame.is_empty():
+                return frame, chemin
+        except (MeteoInvalide, OSError, UnicodeError):
+            continue
+    cle = lire_cle()
+    fichiers = []
+    for poste in POSTES:
+        try:
+            fichiers.extend(telecharger([cible], dossier / 'postes', [poste], cle=cle))
+        except MeteoInvalide:
+            # Un poste indisponible n'efface pas les observations valides des autres.
+            continue
+    if not fichiers:
+        try:
+            (dossier / 'postes').rmdir()  # Seulement un dossier vide créé par les essais.
+        except OSError:
+            pass
+        raise NationalIndisponible('Aucune observation réelle disponible sur les postes de repli.', 'postes_indisponibles')
+    frame = observations_heure(lire_meteo(fichiers), cible)
+    if frame.is_empty():
+        raise NationalIndisponible('Les observations des postes ne correspondent pas à l’heure du relevé.', 'autre_heure')
+    chemin = dossier / f'dpobs_postes_{utc(cible):%Y%m%dT%H%M%SZ}_{uuid4().hex[:8]}.csv'
+    frame.drop('meteo_source').write_csv(chemin, separator=';')
+    return observations_heure(lire_meteo([chemin]), cible), chemin
+
+
 def obtenir_national(cible: str, dossier: Path, fichier: Path | None = None):
     cible = heure(cible)
     dossier.mkdir(parents=True, exist_ok=True)
@@ -79,7 +111,9 @@ def obtenir_national(cible: str, dossier: Path, fichier: Path | None = None):
             raise NationalIndisponible("Le CSV national ne contient aucune observation à l’heure UTC demandée.", "autre_heure")
         return frame, fichier
     # Un seul paquet par heure est choisi. Ne pas concaténer différentes révisions.
-    for chemin in sorted(dossier.glob("*.csv"), key=lambda p: p.stat().st_mtime, reverse=True):
+    candidats = sorted(dossier.glob("*.csv"), key=lambda p: p.stat().st_mtime, reverse=True)
+    # Préférer un paquet complet en cache ; le repli réel reste lisible hors ligne.
+    for chemin in sorted(candidats, key=lambda p: p.name.startswith('dpobs_postes_')):
         if "DEMONSTRATION" in chemin.name.upper():
             continue
         try:
@@ -100,6 +134,11 @@ def obtenir_national(cible: str, dossier: Path, fichier: Path | None = None):
         raise NationalIndisponible("Service Paquet Observations inaccessible. Réessayez l’enrichissement du même relevé.", "reseau") from None
     if reponse.status_code in (401, 403):
         gateway_code = code_passerelle(reponse)
+        if reponse.status_code == 403 and gateway_code == '900908':
+            try:
+                return obtenir_postes(cible, dossier)
+            except MeteoInvalide:
+                pass  # Conserver le diagnostic original si le repli n'a pas de données.
         precision = f" (code {gateway_code})" if gateway_code else ""
         if gateway_code == "900908":
             conseil = "Cette clé n’a pas accès à Paquet Observations v2. Souscrivez à cette API pour la même application, vérifiez l’abonnement actif, puis générez une nouvelle clé API de production après la souscription. L’autorisation DPObs/v2 seule ne couvre pas DPPaquetObs/v2."

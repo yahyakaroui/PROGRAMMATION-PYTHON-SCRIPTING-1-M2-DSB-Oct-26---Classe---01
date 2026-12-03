@@ -18,6 +18,13 @@ window.setLayers = (meteo, velib) => {
   }
 };
 window.focusArea = area => area === 'paris' ? map.setView([48.8566, 2.3522], 11) : map.setView([46.6, 2.4], 6);
+// Commandes limitées au parent de l'aperçu web, sans exécution de code reçu.
+window.addEventListener('message', event => {
+  const data = event.data;
+  if (event.source !== window.parent || data?.type !== 'velib-controls') return;
+  if (typeof data.meteo === 'boolean' && typeof data.velib === 'boolean') window.setLayers(data.meteo, data.velib);
+  if (data.area === 'paris' || data.area === 'france') window.focusArea(data.area);
+});
 window.setLayers(true, true);
 const escape = value => String(value ?? 'non disponible').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const measure = (value, unit) => value === null || value === undefined ? 'non disponible' : `${Number(value).toFixed(1).replace('.', ',')} ${unit}`;

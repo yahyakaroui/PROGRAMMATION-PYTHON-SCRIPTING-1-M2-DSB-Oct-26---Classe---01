@@ -4,7 +4,7 @@ from typing import Annotated
 from fastapi import APIRouter, Header, HTTPException, Request
 from fastapi.responses import FileResponse
 
-from backend.schemas import Couches, CreationSnapshot, Snapshot, Travail
+from backend.schemas import Couches, CreationSnapshot, Snapshot, Statistiques, Travail
 from meteo_national import source_cle
 
 routes = APIRouter()
@@ -53,6 +53,11 @@ def csv(snapshot_id: str, request: Request):
     request.app.state.service.lire(snapshot_id)
     chemin = request.app.state.service.csv_path(snapshot_id)
     return FileResponse(chemin, media_type="text/csv", filename=chemin.name)
+
+
+@routes.get("/snapshots/{snapshot_id}/stats", response_model=Statistiques)
+def statistiques(snapshot_id: str, request: Request):
+    return request.app.state.service.statistiques(snapshot_id)
 
 
 @routes.get("/map/{snapshot_id}")

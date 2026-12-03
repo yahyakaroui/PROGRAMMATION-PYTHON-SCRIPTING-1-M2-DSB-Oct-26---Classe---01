@@ -14,6 +14,7 @@ from collecte import collecter
 from comparaison import lire_snapshot
 from meteo import heures_snapshot, lire_meteo
 from meteo_national import NationalIndisponible, couche_meteo, obtenir_national
+from statistiques import calculer_statistiques
 
 
 def ecrire_atomique(chemin: Path, contenu: str):
@@ -73,12 +74,14 @@ class ServiceSnapshots:
         velib = lire_snapshot(snapshot)
         heures = heures_snapshot(velib)
         frames, chemins, messages = [], [], []
+        postes_locaux = False
         code = http_status = gateway_code = None
         for cible in heures:
             try:
                 frame, chemin = obtenir_national(cible, self.national, fichier_meteo)
                 frames.append(frame)
                 chemins.append(str(chemin.resolve()))
+                postes_locaux = postes_locaux or chemin.name.startswith('dpobs_postes_')
             except NationalIndisponible as exc:
                 messages.append(str(exc))
                 code, http_status = exc.code, exc.http_status
@@ -92,6 +95,8 @@ class ServiceSnapshots:
         elif positionnees < velib.height:
             messages.append(f"{velib.height - positionnees} borne(s) sans coordonnées, conservées dans le CSV.")
         state = "meteo_indisponible" if code else "termine"
+        if postes_locaux:
+            messages.append(f"Météo réelle via Observations par station : {meteo['geo_id_insee'].n_unique()} poste(s) disponible(s) parmi Montsouris, Le Bourget et Orly. Couverture locale limitée au rayon de {rayon_km:g} km. Paquet national refusé : HTTP 403, code 900908 ; repli sur DPObs/v2 autorisé.")
         r = {"id": snapshot.stem, "state": state, "collected_at": velib["collected_at"][0], "weather_hours": heures,
              "enriched_at": datetime.now(timezone.utc).isoformat(),
              "rayon_km": rayon_km, "velib_count": velib.height, "located_count": positionnees,
@@ -100,6 +105,7 @@ class ServiceSnapshots:
              "message": " ".join(messages) if messages else "Collecte et enrichissement terminés. Météo observée au poste voisin.",
              "weather_error_code": code, "weather_http_status": http_status,
              "weather_gateway_code": gateway_code,
+             "weather_scope": "postes_locaux" if postes_locaux else "national" if frames else None,
              "csv_url": f"/snapshots/{snapshot.stem}/csv", "map_url": f"/map/{snapshot.stem}",
              "_weather_files": list(dict.fromkeys(chemins))}
         # Un seul fichier fusionné par snapshot ; un nouvel essai remplace atomiquement celui-ci.
@@ -120,3 +126,12 @@ class ServiceSnapshots:
         meteo = lire_meteo([Path(p) for p in r["_weather_files"]]) if r["_weather_files"] else lire_meteo([])
         meteo = meteo.filter(pl.col("validity_time").is_in(r["weather_hours"]))
         return {"snapshot_id": identifiant, "velib": bornes, "meteo": couche_meteo(meteo)}
+
+    def statistiques(self, identifiant):
+        r = self.lire(identifiant)
+        # Lecture complète : les bornes sans coordonnées participent aussi aux KPI.
+        # L'écriture atomique du CSV garantit une seule version des lignes par lecture.
+        frame = pl.read_csv(self.csv_path(identifiant), infer_schema=False)
+        return {"snapshot_id": identifiant, "collected_at": r["collected_at"],
+                "enriched_at": r.get("enriched_at", ""),
+                **calculer_statistiques(frame.iter_rows(named=True))}

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { API_URL, Snapshot } from '../api/client';
 import { isMapNavigationAllowed } from '../utils/mapNavigation';
@@ -22,7 +22,9 @@ export function ObservationMap({ snapshot, meteo, velib, area, refreshToken, onE
   useEffect(() => { ref.current?.injectJavaScript(`if(window.setLayers)window.setLayers(${meteo},${velib});true;`); }, [meteo, velib]);
   useEffect(() => { ref.current?.injectJavaScript(`if(window.focusArea)window.focusArea('${area}');true;`); }, [area]);
   if (!API_URL) return <View style={styles.empty}><Text style={styles.title}>La France, poste par poste</Text><Text style={styles.text}>Configurez EXPO_PUBLIC_API_URL avec l’adresse IP locale de votre PC pour charger la carte.</Text></View>;
-  return <WebView<object> ref={ref} source={source} style={styles.map} javaScriptEnabled
+  return <WebView<object> ref={ref} source={source} style={styles.map} javaScriptEnabled startInLoadingState
+    renderLoading={() => <View style={styles.loading}><ActivityIndicator color="#087c86" /><Text style={styles.text}>Chargement de la carte…</Text></View>}
+    renderError={() => <View style={styles.empty}><Text style={styles.title}>Carte inaccessible</Text><Text style={styles.text}>Utilisez « Reconnecter » ou consultez « Détails » pour vérifier la connexion au serveur.</Text></View>}
     onLoadEnd={synchronize}
     onError={() => onError('Carte inaccessible. Vérifiez la connexion au backend.')}
     onHttpError={() => onError('La page de carte est indisponible. Rechargez les données.')}
@@ -38,6 +40,7 @@ export function ObservationMap({ snapshot, meteo, velib, area, refreshToken, onE
 
 const styles = StyleSheet.create({
   map: { flex: 1, backgroundColor: '#e8f0f3' },
+  loading: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, justifyContent: 'center', alignItems: 'center', gap: 12, backgroundColor: '#e8f0f3' },
   empty: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 32, backgroundColor: '#e8f0f3' },
   title: { fontSize: 24, fontWeight: '700', color: '#123b42', marginBottom: 14, textAlign: 'center' },
   text: { color: '#45636a', textAlign: 'center', lineHeight: 23 },

@@ -16,7 +16,7 @@ import requests
 from backend.app import creer_application
 from collecte import collecter
 from meteo import _lire_texte
-from meteo_national import NationalIndisponible, URL_NATIONAL, obtenir_national
+from meteo_national import NationalIndisponible, URL_NATIONAL, obtenir_national, obtenir_postes
 from services import ServiceSnapshots
 
 ENTETE = 'geo_id_insee;lat;lon;validity_time;t;u;ff;rr1\n'
@@ -90,6 +90,52 @@ class TestsNational(unittest.TestCase):
         self.assertEqual(get.call_args.kwargs['params']['offset'], 1)
 
 
+class TestsPostesRepli(unittest.TestCase):
+    @patch.dict(os.environ, {'METEOFRANCE_API_KEY': 'cle-test-fictive'})
+    @patch('meteo_national.telecharger')
+    @patch('meteo_national.requests.get')
+    def test_refus_paquet_repli_reel_et_cache_sans_secret(self, get, telecharger):
+        maintenant = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0).isoformat()
+        get.return_value.status_code = 403
+        get.return_value.json.return_value = {'code': '900908'}
+        with TemporaryDirectory() as tmp:
+            dossier = Path(tmp)
+            source = dossier / 'postes' / 'poste_test.csv'
+            source.parent.mkdir()
+            source.write_text(CSV.replace(HEURE, maintenant), encoding='utf-8')
+            telecharger.return_value = [source]
+            frame, fichier = obtenir_national(maintenant, dossier)
+            self.assertEqual(frame.height, 1)
+            self.assertTrue(fichier.name.startswith('dpobs_postes_'))
+            self.assertNotIn('cle-test-fictive', fichier.read_text())
+            self.assertEqual(telecharger.call_count, 3)
+            self.assertEqual(telecharger.call_args.kwargs['cle'], 'cle-test-fictive')
+            telecharger.reset_mock()
+            # Retirer la copie de test, qui serait sinon prise pour un paquet national.
+            source.unlink()
+            get.reset_mock()
+            encore, cache = obtenir_national(maintenant, dossier)
+            self.assertEqual(cache, fichier)
+            self.assertEqual(encore.height, 1)
+            telecharger.assert_not_called()
+            get.assert_not_called()
+            # Un paquet national disponible reste prioritaire sur le cache local limité.
+            get.return_value.status_code = 200
+            get.return_value.content = CSV.replace(HEURE, maintenant).encode()
+            (dossier / 'national_test.csv').write_text(CSV.replace(HEURE, maintenant), encoding='utf-8')
+            _, national = obtenir_national(maintenant, dossier)
+            self.assertTrue(national.name.startswith('national_'))
+
+    @patch('meteo_national.telecharger')
+    def test_aucun_poste_conserve_indisponibilite(self, telecharger):
+        from meteo import MeteoInvalide
+        telecharger.side_effect = MeteoInvalide('Poste indisponible')
+        with TemporaryDirectory() as tmp:
+            with self.assertRaises(NationalIndisponible):
+                obtenir_postes(HEURE, Path(tmp))
+            self.assertEqual(list(Path(tmp).glob('*.csv')), [])
+
+
 class TestsAPI(unittest.TestCase):
     def setUp(self):
         self.tmp = TemporaryDirectory()
@@ -98,6 +144,7 @@ class TestsAPI(unittest.TestCase):
         self.snapshot = self.racine / 'data' / 'snapshot_TEST_20261202.csv'
         pl.DataFrame({'stationcode':['001','002','003'], 'name':['Proche','Loin','Sans position'],
                       'numbikesavailable':[2,0,1], 'collected_at':['2026-12-02T18:04:00Z']*3,
+                      'capacity':[35,20,10],
                       'coordonnees_geo':['48.8222, 2.3378','49.5, 2.3',None]}).write_csv(self.snapshot)
         self.meteo = self.racine / 'national_test.csv'
         self.meteo.write_text(CSV, encoding='utf-8')
@@ -148,6 +195,22 @@ class TestsAPI(unittest.TestCase):
         self.assertEqual(self.client.get('/static/vendor/leaflet.js').status_code, 200)
         self.assertEqual(pl.read_csv(self.application.state.service.csv_path(resultat['id'])).height, 3)
         self.assertEqual(ServiceSnapshots(self.racine).latest()['id'], resultat['id'])
+        stats = self.client.get('/snapshots/' + resultat['id'] + '/stats')
+        self.assertEqual(stats.status_code, 200)
+        self.assertEqual(stats.json()['station_count'], 3)  # Inclut la borne sans position.
+        self.assertEqual(stats.json()['known_availability_count'], 3)
+        self.assertEqual(stats.json()['available_bikes'], 3)
+        self.assertEqual(stats.json()['empty_count'], 1)
+        self.assertAlmostEqual(stats.json()['empty_share_pct'], 100 / 3)
+        self.assertEqual(stats.json()['weather_matched_count'], 1)
+        self.assertIsNone(stats.json()['rain_groups'][0]['empty_share_pct'])  # rr1=-0.1 invalide.
+        self.assertEqual(stats.json()['temperature_bins'][1]['mean_bikes'], 2)
+        self.assertEqual(stats.json()['collected_at'], resultat['collected_at'])
+        self.assertEqual(len(stats.json()['capacity_points']), 3)
+        self.assertEqual(stats.json()['capacity_points'][2]['capacity'], 10)  # Sans position, conservée.
+        self.assertEqual(len(stats.json()['temperature_points']), 1)
+        self.assertAlmostEqual(stats.json()['temperature_points'][0]['fill_rate_pct'], 2 / 35 * 100)
+        self.assertEqual(stats.json()['temperature_weather_station_count'], 1)
 
     def test_echec_conserve_dernier_resultat(self):
         self.creer()
@@ -178,12 +241,38 @@ class TestsAPI(unittest.TestCase):
         with patch('services.collecter', return_value=self.snapshot), patch('services.obtenir_national', side_effect=NationalIndisponible('Pas encore publiée', 'non_publiee')):
             job = self.terminer(self.client.post('/snapshots').json())
         self.assertEqual(job['state'], 'meteo_indisponible')
+        avant = self.client.get('/snapshots/' + job['snapshot_id'] + '/stats').json()
+        self.assertEqual(avant['weather_matched_count'], 0)
+        self.assertEqual(len(avant['capacity_points']), 3)
+        self.assertEqual(avant['temperature_points'], [])
         with patch('services.collecter') as collecte, patch('services.obtenir_national', return_value=(self.frame,self.meteo)):
             retry = self.terminer(self.client.post('/snapshots/'+job['snapshot_id']+'/enrich').json())
         collecte.assert_not_called()
         self.assertEqual(retry['snapshot_id'], job['snapshot_id'])
         self.assertEqual(retry['state'], 'termine')
         self.assertEqual(len(list((self.racine / 'outputs/enrichis').glob('*.csv'))), 1)
+        apres = self.client.get('/snapshots/' + job['snapshot_id'] + '/stats').json()
+        self.assertEqual(apres['snapshot_id'], avant['snapshot_id'])
+        self.assertEqual(apres['collected_at'], avant['collected_at'])
+        self.assertNotEqual(apres['enriched_at'], avant['enriched_at'])
+        self.assertEqual(apres['weather_matched_count'], 1)
+        self.assertEqual(apres['temperature_bins'][1]['station_count'], 1)
+        self.assertEqual(len(apres['capacity_points']), 3)
+        self.assertEqual(len(apres['temperature_points']), 1)
+
+    def test_couverture_locale_explicite_dans_api_et_graphiques(self):
+        fichier = self.racine / 'dpobs_postes_TEST.csv'
+        fichier.write_text(CSV, encoding='utf-8')
+        with patch('services.collecter', return_value=self.snapshot), patch('services.obtenir_national', return_value=(self.frame, fichier)):
+            job = self.terminer(self.client.post('/snapshots').json())
+        resultat = self.client.get('/snapshots/' + job['snapshot_id']).json()
+        self.assertEqual(resultat['state'], 'termine')
+        self.assertEqual(resultat['weather_scope'], 'postes_locaux')
+        self.assertIn('Couverture locale', resultat['message'])
+        self.assertIn('403', resultat['message'])
+        stats = self.client.get('/snapshots/' + job['snapshot_id'] + '/stats').json()
+        self.assertEqual(len(stats['temperature_points']), 1)
+        self.assertEqual(stats['weather_matched_count'], 1)
 
     def test_double_appui_et_idempotence(self):
         porte = Event()
@@ -206,6 +295,7 @@ class TestsAPI(unittest.TestCase):
         self.assertEqual(self.client.post('/snapshots',json={'rayon_km':-1}).status_code, 422)
         self.assertEqual(self.client.get('/jobs/inconnu').status_code, 404)
         self.assertEqual(self.client.get('/snapshots/inconnu').status_code, 404)
+        self.assertEqual(self.client.get('/snapshots/inconnu/stats').status_code, 404)
         self.assertEqual(self.client.post('/snapshots/inconnu/enrich').status_code, 404)
         frame = pl.read_csv(self.snapshot).drop('coordonnees_geo')
         frame.write_csv(self.snapshot)
