@@ -1,3 +1,6 @@
+import Constants from 'expo-constants';
+import { Platform } from 'react-native';
+
 export type State = 'collecte_en_cours' | 'enrichissement_en_cours' | 'termine' | 'meteo_indisponible' | 'erreur';
 export interface Snapshot {
   id: string;
@@ -51,7 +54,22 @@ export interface SnapshotStats {
 }
 
 // Valeur publique : adresse du PC uniquement, jamais la clé Météo-France.
-export const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? '').replace(/\/+$/, '');
+function resolveApiUrl(): string {
+  const configured = (process.env.EXPO_PUBLIC_API_URL ?? '').trim();
+  // Une URL explicite reste possible pour un backend distant ou un autre port.
+  if (configured && configured !== 'auto') return configured.replace(/\/+$/, '');
+  const hostUri = Platform.OS === 'web' && typeof window !== 'undefined'
+    ? window.location.host
+    : Constants.expoConfig?.hostUri;
+  if (!hostUri) return '';
+  try {
+    const url = new URL(`http://${hostUri}`);
+    url.port = '8000';
+    return url.origin;
+  } catch { return ''; }
+}
+
+export const API_URL = resolveApiUrl();
 
 export class ApiError extends Error {
   constructor(message: string, public status?: number) { super(message); }

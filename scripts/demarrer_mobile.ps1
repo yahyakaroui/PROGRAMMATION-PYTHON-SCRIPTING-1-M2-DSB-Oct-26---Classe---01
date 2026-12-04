@@ -36,8 +36,9 @@ if ($VerifierSeulement) {
 if (Get-NetTCPConnection -State Listen -LocalPort 8081 -ErrorAction SilentlyContinue) {
     throw 'Expo tourne deja sur 8081. Faites Ctrl+C dans son terminal, puis relancez ce script pour obtenir un nouveau QR code.'
 }
-"EXPO_PUBLIC_API_URL=$apiLocale" | Set-Content (Join-Path $frontendProjet '.env.local') -Encoding ascii
-$env:EXPO_PUBLIC_API_URL = $apiLocale
+# Le mobile deduit l'adresse du backend depuis le serveur Expo courant.
+# Ne pas reecrire .env.local : il peut contenir d'autres reglages.
+$env:EXPO_PUBLIC_API_URL = 'auto'
 $env:REACT_NATIVE_PACKAGER_HOSTNAME = $adressePC
 Push-Location $frontendProjet
 try {

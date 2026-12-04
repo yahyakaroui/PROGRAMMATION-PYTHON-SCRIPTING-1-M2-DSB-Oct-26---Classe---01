@@ -139,39 +139,38 @@ Utiliser un seul processus Uvicorn, sans `--workers` ni `--reload` : le gestionn
 
 Si Paquet Observations renvoie **401 ou 403**, le statut exact figure dans `weather_http_status` et dans le message mobile. Sur le portail Météo-France, vérifier que l’application est abonnée à **Paquet Observations v2**, que la clé est celle de cette application et qu’elle est encore valide. Une autorisation pour l’API Observations par station ne garantit pas celle du service Paquet.
 
-### 3. Deuxième terminal : trouver l’IP et configurer Expo
+### 3. Adresse automatique du backend
 
-Depuis la racine :
+Avec `EXPO_PUBLIC_API_URL=auto` (ou sans cette variable), le mobile utilise
+l'adresse du serveur Expo et le port `8000`. Aucune IP a saisir dans le code.
+Une URL explicite reste possible pour un backend distant.
+
+Depuis la racine, lancer :
 
 ```powershell
-Get-NetIPConfiguration | Where-Object { $_.IPv4DefaultGateway } |
-    Select-Object InterfaceAlias, IPv4Address
-Get-NetIPAddress -InterfaceAlias 'Wi-Fi' -AddressFamily IPv4 |
-    Select-Object IPAddress
-
-$ipPC = (Get-NetIPAddress -InterfaceAlias 'Wi-Fi' -AddressFamily IPv4 |
-    Where-Object { $_.IPAddress -notlike '169.254.*' } |
-    Select-Object -First 1).IPAddress
-if (-not $ipPC) { throw 'Choisir l’adresse de la carte réseau réellement connectée au téléphone.' }
-"EXPO_PUBLIC_API_URL=http://${ipPC}:8000" |
-    Set-Content '.\frontend\.env.local' -Encoding ascii
+.\scripts\demarrer_mobile.ps1
+# Pour un PC connecte par cable :
+# .\scripts\demarrer_mobile.ps1 -Interface 'Ethernet'
 ```
 
-Si le PC utilise Ethernet, choisir son adresse à la place de celle du Wi-Fi. Éviter les adresses VMware, VPN, WSL et `127.0.0.1`. Lors de l’implémentation, l’interface Wi-Fi avait l’adresse **10.25.166.185** ; elle peut changer. Le fichier public `.env.local` contient seulement cette adresse, jamais la clé météo. `localhost` sur le téléphone désigne le téléphone.
+Le script detecte l'IP actuelle du PC sans ecraser `.env.local`.
+Le backend doit etre lance separement (etape 2).
 
 ### 4. Même réseau
 
 Connecter le PC et le téléphone au même Wi-Fi, sans isolation des clients. Un réseau invité, universitaire ou un VPN peut empêcher leur communication même si les noms des réseaux semblent corrects.
 
-### 5. Lancer Expo et scanner
+### 5. Ouvrir dans Expo Go
 
-```powershell
-Push-Location '.\frontend'
-$env:REACT_NATIVE_PACKAGER_HOSTNAME = $ipPC
-node '.\node_modules\expo\bin\cli' start --lan --port 8081
-```
+Laisser le terminal du script ouvert et scanner son QR code dans Expo Go.
+Apres un changement d'IP du PC, arreter Expo, relancer le script et scanner
+le nouveau QR code : une ancienne entree peut garder l'ancienne adresse.
+La connexion au backend est verifiee a l'ouverture et au retour dans l'application.
+L'IP du telephone n'est pas utilisee.
 
-Laisser ce deuxième terminal ouvert. Scanner le QR code avec Expo Go sur Android ; sur iPhone, utiliser l’appareil photo puis ouvrir dans Expo Go. L’adresse de développement est `exp://IP_DU_PC:8081` (par exemple `exp://10.25.166.185:8081`). Si l’IP ou `.env.local` change, arrêter Expo et le relancer avec `--clear`.
+Ce mode est prevu pour Expo en LAN. Un tunnel Expo ne publie pas Python.
+Pour une application installee sans serveur Expo, configurer
+`EXPO_PUBLIC_API_URL` avec une URL de backend accessible.
 
 Le lancement direct avec `node` contourne les erreurs de certains lanceurs `npx.cmd` dans ce dossier Windows dont le chemin contient `&`. Les scripts `npm.cmd run typecheck` et `npm.cmd run check-expo` utilisent également ce lancement direct.
 
