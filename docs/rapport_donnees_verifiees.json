@@ -1,0 +1,46 @@
+{
+  "date_rapport": "2026-12-03",
+  "snapshot": "snapshot_20261203T213356_688778Z_2619964d",
+  "collected_at": "2026-12-03T21:33:56.681726+00:00",
+  "enriched_at": "2026-12-03T21:33:56.731007+00:00",
+  "state": "termine",
+  "weather_scope": "postes_locaux",
+  "weather_count": 3,
+  "station_count": 1525,
+  "known": 1525,
+  "bikes": 19620,
+  "empty": 52,
+  "empty_pct": 3.4098360655737703,
+  "matched": 1420,
+  "capacity_points": 1525,
+  "temperature_points": 1413,
+  "weather_stations_in_chart": 3,
+  "rain_groups": [
+    {
+      "label": "Pluie mesurée",
+      "station_count": 0,
+      "empty_count": 0,
+      "empty_share_pct": null
+    },
+    {
+      "label": "Pas de pluie mesurée",
+      "station_count": 1420,
+      "empty_count": 49,
+      "empty_share_pct": 3.4507042253521125
+    }
+  ],
+  "raw_sha256": "86b0e78edecb728ad171b46ddec5e9cf9ef5624f8d093e148ccf6b0e5a7b6aba",
+  "sources": [
+    "data\\snapshot_20261203T213356_688778Z_2619964d.csv",
+    "outputs\\enrichis\\velib_meteo_20261203T213356_688778Z_2619964d.csv",
+    "outputs/backend/snapshot_20261203T213356_688778Z_2619964d.json",
+    "logs/backend.log"
+  ],
+  "tests_session": {
+    "python": "48 tests, OK",
+    "typescript": "exit 0",
+    "eslint": "exit 0",
+    "navigation": "9 cas, OK"
+  },
+  "note": "Aucune nouvelle collecte ni appel Météo-France pendant la rédaction. Résultats réels persistés et recalculés."
+}

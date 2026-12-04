@@ -1,0 +1,161 @@
+{
+  "pages": 16,
+  "pages_a4": true,
+  "links_sommaire": [
+    {
+      "page_destination": 3,
+      "kind": 1
+    },
+    {
+      "page_destination": 4,
+      "kind": 1
+    },
+    {
+      "page_destination": 5,
+      "kind": 1
+    },
+    {
+      "page_destination": 6,
+      "kind": 1
+    },
+    {
+      "page_destination": 7,
+      "kind": 1
+    },
+    {
+      "page_destination": 8,
+      "kind": 1
+    },
+    {
+      "page_destination": 9,
+      "kind": 1
+    },
+    {
+      "page_destination": 10,
+      "kind": 1
+    },
+    {
+      "page_destination": 11,
+      "kind": 1
+    },
+    {
+      "page_destination": 12,
+      "kind": 1
+    },
+    {
+      "page_destination": 13,
+      "kind": 1
+    },
+    {
+      "page_destination": 14,
+      "kind": 1
+    },
+    {
+      "page_destination": 15,
+      "kind": 1
+    },
+    {
+      "page_destination": 16,
+      "kind": 1
+    }
+  ],
+  "pages_detail": [
+    {
+      "page": 1,
+      "words": 130,
+      "outside": [],
+      "beginning": "Rapport technique - 03 décembre 2026\n1\nPYTHON & SCRIPTING\nL’Alerte Vélib’\nRapport technique et fonctionnel\nUne application mobile pour obser"
+    },
+    {
+      "page": 2,
+      "words": 187,
+      "outside": [],
+      "beginning": "L’Alerte Vélib’  |  Python & Scripting\nRapport technique - 03 décembre 2026\n2\nSommaire\n1. Objet et parcours utilisateur · 3\n2. Architecture "
+    },
+    {
+      "page": 3,
+      "words": 338,
+      "outside": [],
+      "beginning": "L’Alerte Vélib’  |  Python & Scripting\nRapport technique - 03 décembre 2026\n3\n1. Objet et parcours utilisateur\nL’application poursuit deux o"
+    },
+    {
+      "page": 4,
+      "words": 177,
+      "outside": [],
+      "beginning": "L’Alerte Vélib’  |  Python & Scripting\nRapport technique - 03 décembre 2026\n4\n2. Architecture et responsabilités\nLe téléphone exécute l’inte"
+    },
+    {
+      "page": 5,
+      "words": 186,
+      "outside": [],
+      "beginning": "L’Alerte Vélib’  |  Python & Scripting\nRapport technique - 03 décembre 2026\n5\n3. Du bouton au résultat\n1. Action du téléphone\nPOST /snapshot"
+    },
+    {
+      "page": 6,
+      "words": 304,
+      "outside": [],
+      "beginning": "L’Alerte Vélib’  |  Python & Scripting\nRapport technique - 03 décembre 2026\n6\n4. Tableau de bord et graphiques\nIndicateur\nDéfinition et déno"
+    },
+    {
+      "page": 7,
+      "words": 264,
+      "outside": [],
+      "beginning": "L’Alerte Vélib’  |  Python & Scripting\nRapport technique - 03 décembre 2026\n7\n5. Collecte et qualité des données\nCollecte Vélib’ et sauvegar"
+    },
+    {
+      "page": 8,
+      "words": 271,
+      "outside": [],
+      "beginning": "L’Alerte Vélib’  |  Python & Scripting\nRapport technique - 03 décembre 2026\n8\n6. Mission « L’Alerte »\nUn snapshot est un état horodaté des s"
+    },
+    {
+      "page": 9,
+      "words": 328,
+      "outside": [],
+      "beginning": "L’Alerte Vélib’  |  Python & Scripting\nRapport technique - 03 décembre 2026\n9\n7. Enrichissement Vélib’ + météo\nDeux clés temporelles, puis u"
+    },
+    {
+      "page": 10,
+      "words": 254,
+      "outside": [],
+      "beginning": "L’Alerte Vélib’  |  Python & Scripting\nRapport technique - 03 décembre 2026\n10\n8. CSV fusionné et contrat HTTP\nColonnes essentielles\nSens / "
+    },
+    {
+      "page": 11,
+      "words": 209,
+      "outside": [],
+      "beginning": "L’Alerte Vélib’  |  Python & Scripting\nRapport technique - 03 décembre 2026\n11\n9. Repérage dans le code - données\nRepérage de bout en bout. "
+    },
+    {
+      "page": 12,
+      "words": 259,
+      "outside": [],
+      "beginning": "L’Alerte Vélib’  |  Python & Scripting\nRapport technique - 03 décembre 2026\n12\n10. Repérage dans le code - interface\nFonctionnalité\nOù\nRoute"
+    },
+    {
+      "page": 13,
+      "words": 292,
+      "outside": [],
+      "beginning": "L’Alerte Vélib’  |  Python & Scripting\nRapport technique - 03 décembre 2026\n13\n11. Installation et lancement Windows\nDepuis la racine du pro"
+    },
+    {
+      "page": 14,
+      "words": 280,
+      "outside": [],
+      "beginning": "L’Alerte Vélib’  |  Python & Scripting\nRapport technique - 03 décembre 2026\n14\n12. Résultats réels vérifiés\nRelevé de référence : 03/12/2026"
+    },
+    {
+      "page": 15,
+      "words": 336,
+      "outside": [],
+      "beginning": "L’Alerte Vélib’  |  Python & Scripting\nRapport technique - 03 décembre 2026\n15\n13. Tests, preuves et limites\nVérification\nRésultat / portée\n"
+    },
+    {
+      "page": 16,
+      "words": 170,
+      "outside": [],
+      "beginning": "L’Alerte Vélib’  |  Python & Scripting\nRapport technique - 03 décembre 2026\n16\n14. Sources et reproduction du rapport\nCaptures disponibles :"
+    }
+  ],
+  "text_accents_ok": true
+}
